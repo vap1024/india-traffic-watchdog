@@ -1,0 +1,13 @@
+{
+  "counter_source": "file",
+  "counter_file": "counter.txt",
+  "state_file": "state.csv",
+  "history_file": "history.csv",
+  "cycle_cap_gb": 1000,
+  "meter_ratio": 1.0,
+  "cycle_used_at_anchor_gb": 0,
+  "anchor_accumulated_gb": 0,
+  "burn_alert_gb_day": 50,
+  "min_days_left": 5,
+  "min_left_gb": 100
+}

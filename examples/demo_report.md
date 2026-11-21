@@ -1,0 +1,43 @@
+# Synthetic burn-rate demo
+
+Day 0:
+
+```text
+REACH=OK EST_USED_GB=0.00 LEFT_GB=1000.00 BURN_GB_DAY=n/a DAYS_LEFT=n/a ALERTS=NONE
+```
+
+Exit: 0
+
+Day 1:
+
+```text
+REACH=OK EST_USED_GB=10.00 LEFT_GB=990.00 BURN_GB_DAY=10.00 DAYS_LEFT=99.00 ALERTS=NONE
+```
+
+Exit: 0
+
+Day 2:
+
+```text
+REACH=OK EST_USED_GB=20.00 LEFT_GB=980.00 BURN_GB_DAY=10.00 DAYS_LEFT=98.00 ALERTS=NONE
+```
+
+Exit: 0
+
+Day 3:
+
+```text
+REACH=OK EST_USED_GB=120.00 LEFT_GB=880.00 BURN_GB_DAY=100.00 DAYS_LEFT=8.80 ALERTS=BURN
+```
+
+Exit: 1
+
+Day 4:
+
+```text
+REACH=OK EST_USED_GB=220.00 LEFT_GB=780.00 BURN_GB_DAY=100.00 DAYS_LEFT=7.80 ALERTS=BURN
+```
+
+Exit: 1
+
+The spike triggers a burn alert while substantial quota remains.
