@@ -1,5 +1,6 @@
 """Command line entry point."""
 import argparse
+import math
 import sys
 import time
 from .config import ConfigError, load_config
@@ -14,6 +15,9 @@ def main(argv=None):
     check.add_argument("--config", required=True)
     check.add_argument("--now", type=float)
     args = parser.parse_args(argv)
+    if args.now is not None and not math.isfinite(args.now):
+        print("error: --now: must be finite", file=sys.stderr)
+        return 2
     try:
         cfg = load_config(args.config)
         state_path = cfg.get("state_file", "traffic-watchdog.state")

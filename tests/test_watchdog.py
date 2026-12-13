@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from traffic_watchdog.config import ConfigError, load_config
 from traffic_watchdog.counter import CounterError, parse_counter
 from traffic_watchdog.evaluate import evaluate
-from traffic_watchdog.state import load_state, update_state
+from traffic_watchdog.state import load_state, read_history, update_state
 from traffic_watchdog.cli import main
 
 BASE = {"counter_source":"file", "counter_file":"counter", "cycle_cap_gb":1000, "meter_ratio":1.0, "cycle_used_at_anchor_gb":0, "anchor_accumulated_gb":0, "burn_alert_gb_day":50, "min_days_left":5, "min_left_gb":100}
@@ -33,6 +33,19 @@ def test_reset_accumulates(tmp_path):
     assert update_state(s,h,20,20) == 170
 def test_first_state():
     assert load_state("/unlikely/no/state") is None
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_state_rejects_non_finite_accumulated(tmp_path, value):
+    state = tmp_path / "state"
+    state.write_text(f"100,{value}\n")
+    with pytest.raises(ValueError, match="state_file: invalid state"):
+        load_state(state)
+@pytest.mark.parametrize("column,value", [(0, "nan"), (0, "inf"), (1, "nan"), (1, "inf")])
+def test_history_skips_non_finite_values_and_keeps_valid_rows(tmp_path, column, value):
+    history = tmp_path / "history"
+    row = ["86400", "25"]
+    row[column] = value
+    history.write_text(f"0,0\n{','.join(row)}\n172800,50\n")
+    assert read_history(history) == [(0.0, 0.0), (172800.0, 50.0)]
 def test_atomic_state_content(tmp_path):
     s,h=tmp_path/"s",tmp_path/"h"; update_state(s,h,44,1)
     assert s.read_text() == "44,44\n" and {p.name for p in tmp_path.iterdir()} == {"s", "h"}
@@ -91,6 +104,37 @@ def test_cli_counter_failure_code3(tmp_path,capsys):
 def test_cli_config_failure_code2(tmp_path,capsys):
     c=tmp_path/"c"; c.write_text("{}")
     assert main(["check","--config",str(c)]) == 2 and "error:" in capsys.readouterr().err
+@pytest.mark.parametrize("now", ["nan", "inf"])
+def test_cli_non_finite_now_rejected_without_touching_data(tmp_path, capsys, now):
+    counter = tmp_path / "counter"; counter.write_text("0")
+    state, history = tmp_path / "state", tmp_path / "history"
+    state.write_text("10,10\n"); history.write_text("1,1\n")
+    before = state.read_bytes(), history.read_bytes()
+    config = tmp_path / "config"
+    config.write_text(json.dumps({**BASE, "counter_file": str(counter), "state_file": str(state), "history_file": str(history)}))
+    assert main(["check", "--config", str(config), "--now", now]) == 2
+    captured = capsys.readouterr()
+    assert "error:" in captured.err and "Traceback" not in captured.err
+    assert (state.read_bytes(), history.read_bytes()) == before
+@pytest.mark.parametrize("now", ["nan", "inf"])
+def test_cli_non_finite_now_does_not_create_data_files(tmp_path, capsys, now):
+    counter = tmp_path / "counter"; counter.write_text("0")
+    state, history = tmp_path / "state", tmp_path / "history"
+    config = tmp_path / "config"
+    config.write_text(json.dumps({**BASE, "counter_file": str(counter), "state_file": str(state), "history_file": str(history)}))
+    assert main(["check", "--config", str(config), "--now", now]) == 2
+    assert not state.exists() and not history.exists()
+    assert "error:" in capsys.readouterr().err
+def test_cli_nan_history_row_does_not_poison_burn(tmp_path, capsys):
+    counter = tmp_path / "counter"; counter.write_text("30000000000")
+    state, history = tmp_path / "state", tmp_path / "history"
+    state.write_text("30000000000,30000000000\n")
+    history.write_text("0,0\n86400,10\n172800,nan\n")
+    config = tmp_path / "config"
+    config.write_text(json.dumps({**BASE, "counter_file": str(counter), "state_file": str(state), "history_file": str(history)}))
+    assert main(["check", "--config", str(config), "--now", "259200"]) == 0
+    output = capsys.readouterr().out
+    assert "BURN_GB_DAY=10.00" in output and "nan" not in output.lower()
 def test_cli_non_utf8_config_code2(tmp_path,capsys):
     c=tmp_path/"c"; c.write_bytes(b"\xff")
     assert main(["check","--config",str(c)]) == 2

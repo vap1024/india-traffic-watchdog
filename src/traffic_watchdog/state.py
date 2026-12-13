@@ -1,5 +1,6 @@
 """Atomic accumulated-counter state and CSV history."""
 import csv
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -28,7 +29,7 @@ def load_state(path):
         if len(parts) != 2:
             raise ValueError()
         raw, accumulated = int(parts[0]), float(parts[1])
-        if raw < 0 or accumulated < 0:
+        if raw < 0 or accumulated < 0 or not math.isfinite(accumulated):
             raise ValueError()
         return raw, accumulated
     except FileNotFoundError:
@@ -65,9 +66,11 @@ def read_history(path):
             if len(row) != 2:
                 continue
             try:
-                points.append((float(row[0]), float(row[1])))
+                timestamp, accumulated = float(row[0]), float(row[1])
             except ValueError:
                 continue
+            if math.isfinite(timestamp) and math.isfinite(accumulated):
+                points.append((timestamp, accumulated))
         return points
     except FileNotFoundError:
         return []
