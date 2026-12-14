@@ -46,6 +46,13 @@ def test_history_skips_non_finite_values_and_keeps_valid_rows(tmp_path, column, 
     row[column] = value
     history.write_text(f"0,0\n{','.join(row)}\n172800,50\n")
     assert read_history(history) == [(0.0, 0.0), (172800.0, 50.0)]
+@pytest.mark.parametrize("column", [0, 1])
+def test_history_skips_negative_values_and_keeps_valid_rows(tmp_path, column):
+    history = tmp_path / "history"
+    row = ["86400", "25"]
+    row[column] = "-1"
+    history.write_text(f"0,0\n{','.join(row)}\n172800,50\n")
+    assert read_history(history) == [(0.0, 0.0), (172800.0, 50.0)]
 def test_atomic_state_content(tmp_path):
     s,h=tmp_path/"s",tmp_path/"h"; update_state(s,h,44,1)
     assert s.read_text() == "44,44\n" and {p.name for p in tmp_path.iterdir()} == {"s", "h"}
@@ -135,6 +142,15 @@ def test_cli_nan_history_row_does_not_poison_burn(tmp_path, capsys):
     assert main(["check", "--config", str(config), "--now", "259200"]) == 0
     output = capsys.readouterr().out
     assert "BURN_GB_DAY=10.00" in output and "nan" not in output.lower()
+def test_cli_negative_history_row_does_not_poison_burn(tmp_path, capsys):
+    counter = tmp_path / "counter"; counter.write_text("30000000000")
+    state, history = tmp_path / "state", tmp_path / "history"
+    state.write_text("30000000000,30000000000\n")
+    history.write_text("0,0\n86400,10\n172800,-990\n")
+    config = tmp_path / "config"
+    config.write_text(json.dumps({**BASE, "counter_file": str(counter), "state_file": str(state), "history_file": str(history)}))
+    assert main(["check", "--config", str(config), "--now", "259200"]) == 0
+    assert "BURN_GB_DAY=10.00" in capsys.readouterr().out
 def test_cli_non_utf8_config_code2(tmp_path,capsys):
     c=tmp_path/"c"; c.write_bytes(b"\xff")
     assert main(["check","--config",str(c)]) == 2

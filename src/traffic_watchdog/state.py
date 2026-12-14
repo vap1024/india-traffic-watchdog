@@ -69,7 +69,7 @@ def read_history(path):
                 timestamp, accumulated = float(row[0]), float(row[1])
             except ValueError:
                 continue
-            if math.isfinite(timestamp) and math.isfinite(accumulated):
+            if math.isfinite(timestamp) and math.isfinite(accumulated) and timestamp >= 0 and accumulated >= 0:
                 points.append((timestamp, accumulated))
         return points
     except FileNotFoundError:
