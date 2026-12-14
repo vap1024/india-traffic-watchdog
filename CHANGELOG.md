@@ -1,6 +1,7 @@
 ## Unreleased
 
 - Reject non-finite values in state and history data and in the CLI `--now` option.
+- Skip negative values in history data.
 
 ## v0.1.0 — 2026-11-23
 
